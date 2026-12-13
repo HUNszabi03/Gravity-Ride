@@ -1,0 +1,337 @@
+
+
+<!DOCTYPE html>
+
+<html lang="hu">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Gravity Ride</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{margin:0;background:#101820;color:white;font-family:Arial;overflow:hidden}
+
+canvas{width:100vw;height:100dvh;display:block;touch-action:none}
+
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;font-weight:bold}
+
+#controls{position:fixed;bottom:20px;left:0;right:0;display:flex;justify-content:space-between;padding:12px}
+
+.group{display:flex;gap:8px}
+
+button{width:62px;height:62px;border-radius:16px;border:2px solid #aaa;background:#12384b;color:white;font-weight:bold;font-size:19px;touch-action:none}
+
+button:active{background:#00aabb}
+
+</style>
+
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="hud"><span>GRAVITY RIDE</span><span id="score">Táv: 0 m</span></div>
+
+<div id="controls">
+
+<div class="group">
+
+<button data-key="left">◀</button>
+
+<button data-key="right">▶</button>
+
+</div>
+
+<div class="group">
+
+<button data-key="brake">FÉK</button>
+
+<button data-key="gas">GÁZ</button>
+
+<button data-key="jump">▲</button>
+
+</div>
+
+</div>
+
+<script>
+
+const c=document.getElementById("game");
+
+const ctx=c.getContext("2d");
+
+let W,H,keys={},cam=0,dist=0;
+
+let bike={x:100,y:0,vx:3,vy:0,angle:0,onGround:true};
+
+function resize(){
+
+W=innerWidth;H=innerHeight;
+
+c.width=W*devicePixelRatio;
+
+c.height=H*devicePixelRatio;
+
+ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+
+}
+
+onresize=resize;resize();
+
+function ground(x){
+
+return H*.72+Math.sin(x*.004)*45+Math.sin(x*.011)*15;
+
+}
+
+function reset(){
+
+bike={x:100,y:ground(100)-32,vx:3,vy:0,angle:0,onGround:true};
+
+cam=0;dist=0;
+
+}
+
+function draw(){
+
+ctx.clearRect(0,0,W,H);
+
+let sky=ctx.createLinearGradient(0,0,0,H);
+
+sky.addColorStop(0,"#3976a8");
+
+sky.addColorStop(1,"#d5e1d9");
+
+ctx.fillStyle=sky;
+
+ctx.fillRect(0,0,W,H);
+
+ctx.fillStyle="#789b83";
+
+for(let i=0;i<9;i++){
+
+let x=((i*190-cam*.35)%(W+240)+W+240)%(W+240)-100;
+
+ctx.beginPath();
+
+ctx.moveTo(x,H*.72);
+
+ctx.lineTo(x+75,H*.4);
+
+ctx.lineTo(x+150,H*.72);
+
+ctx.fill();
+
+}
+
+ctx.beginPath();
+
+ctx.moveTo(0,H);
+
+for(let x=0;x<=W;x+=8)ctx.lineTo(x,ground(x+cam));
+
+ctx.lineTo(W,H);
+
+ctx.fillStyle="#5b704b";
+
+ctx.fill();
+
+ctx.beginPath();
+
+for(let x=0;x<=W;x+=8){
+
+let y=ground(x+cam);
+
+if(x===0)ctx.moveTo(x,y);
+
+else ctx.lineTo(x,y);
+
+}
+
+ctx.strokeStyle="#c2a16a";
+
+ctx.lineWidth=8;
+
+ctx.stroke();
+
+ctx.save();
+
+ctx.translate(bike.x-cam,bike.y);
+
+ctx.rotate(bike.angle);
+
+ctx.strokeStyle="#111a24";
+
+ctx.lineWidth=4;
+
+ctx.beginPath();
+
+ctx.arc(-25,12,13,0,Math.PI*2);
+
+ctx.arc(25,12,13,0,Math.PI*2);
+
+ctx.stroke();
+
+ctx.strokeStyle="#19d3d0";
+
+ctx.lineWidth=5;
+
+ctx.beginPath();
+
+ctx.moveTo(-25,12);
+
+ctx.lineTo(-5,-10);
+
+ctx.lineTo(25,12);
+
+ctx.lineTo(-25,12);
+
+ctx.moveTo(-5,-10);
+
+ctx.lineTo(5,12);
+
+ctx.stroke();
+
+ctx.fillStyle="#f2c49a";
+
+ctx.beginPath();
+
+ctx.arc(0,-30,8,0,Math.PI*2);
+
+ctx.fill();
+
+ctx.strokeStyle="#172b3b";
+
+ctx.lineWidth=7;
+
+ctx.beginPath();
+
+ctx.moveTo(0,-22);
+
+ctx.lineTo(-7,-8);
+
+ctx.lineTo(10,0);
+
+ctx.stroke();
+
+ctx.restore();
+
+}
+
+let last=0;
+
+function loop(t){
+
+let dt=Math.min((t-last)/16.67||1,2);
+
+last=t;
+
+bike.vx=Math.max(1.5,Math.min(8,
+
+bike.vx+(keys.gas?.13:0)-(keys.brake?.18:0)-.006)*dt);
+
+bike.x+=bike.vx*dt;
+
+dist=bike.x-100;
+
+cam=Math.max(0,bike.x-W*.32);
+
+bike.vy+=.42*dt;
+
+bike.y+=bike.vy*dt;
+
+let gy=ground(bike.x)-32;
+
+bike.onGround=bike.y>=gy;
+
+if(bike.onGround){
+
+bike.y=gy;
+
+bike.vy=0;
+
+bike.angle+=(Math.atan2(
+
+ground(bike.x+8)-ground(bike.x-8),16
+
+)-bike.angle)*.18*dt;
+
+}else{
+
+if(keys.left)bike.angle-=.045*dt;
+
+if(keys.right)bike.angle+=.045*dt;
+
+}
+
+if(keys.jump&&bike.onGround){
+
+bike.vy=-9.5;
+
+bike.onGround=false;
+
+keys.jump=false;
+
+}
+
+if(bike.y>H+100)reset();
+
+draw();
+
+document.getElementById("score").textContent=
+
+"Táv: "+Math.floor(dist/10)+" m";
+
+requestAnimationFrame(loop);
+
+}
+
+document.querySelectorAll("button").forEach(b=>{
+
+let k=b.dataset.key;
+
+b.onpointerdown=e=>{e.preventDefault();keys[k]=true};
+
+["pointerup","pointercancel","pointerleave"].forEach(ev=>
+
+b.addEventListener(ev,()=>keys[k]=false));
+
+});
+
+addEventListener("keydown",e=>{
+
+let m={ArrowLeft:"left",ArrowRight:"right",
+
+ArrowUp:"gas",ArrowDown:"brake"," ":"jump"};
+
+if(m[e.key])keys[m[e.key]]=true;
+
+});
+
+addEventListener("keyup",e=>{
+
+let m={ArrowLeft:"left",ArrowRight:"right",
+
+ArrowUp:"gas",ArrowDown:"brake"," ":"jump"};
+
+if(m[e.key])keys[m[e.key]]=false;
+
+});
+
+reset();
+
+requestAnimationFrame(loop);
+
+</script>
+
+</body>
+
+</html>
